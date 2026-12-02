@@ -9,6 +9,14 @@
 > [Zenodo record](https://doi.org/10.5281/zenodo.24404734)
 > (v0.2.0 = `10.5281/zenodo.24404735`; v0.2.1 gets a new number on archiving).
 
+> **v0.3.0 — main changes (this release):**
+>
+> 1. **New main result**: additive constant bias (the `correction_bias` form used by aux-loss-free balancing) **cannot restore expert diversity** once routing has collapsed — it can only change *which pair* is selected. Includes a one-line algebraic proof and four independent measurements (see §0).
+> 2. **New secondary result**: `cv` is almost unrelated to the number of active experts per layer (global vs per-layer sign agreement 55.7%).
+> 3. **Re-defined "plateau"**: not training convergence, but a structure locked into collapse in the no-intervention baseline (see the note in §3a).
+> 4. `PITFALLS` grows to **27 entries** (new #26, #27); `data/` gains this release's evidence cards and four probe scripts.
+> 5. Fixed stale L1 values in `PITFALLS` and `REPRODUCE` (0.10 → 0.25, 0.06 → 0.11).
+
 > **v0.2.1 (2026-11-21) — main changes:**
 >
 > 1. **Tool fix**: `check_pair.py` used to compute `L1` on the stored order for `sber` cards
@@ -36,36 +44,146 @@
 > computed after restoring the original expert order. The conclusions point in the same direction and are now stronger
 > (see notes ③ and ⑤, and `PITFALLS` item 17).
 
-## MoE Expert-Load Metrics: A Precision Comparison of cv and L1
+## MoE Routing: Metric Blind Spots, and the Limits of Additive Bias
 
-> A small experiment about **metric choice**.
-> No methods on offer — it answers one question: **is the ruler you use to judge MoE routing any good?**
+> Two questions:
+> ① **Is the ruler you use to judge MoE routing any good?** (a precision comparison of cv and L1)
+> ② **What can aux-loss-free additive bias — one scalar per expert — actually fix, and what can it not?**
+>
+> The second question has a provable answer, so it comes first.
 
 ---
 
 ## Abstract
 
-MoE training papers commonly argue that load balancing is working well by citing the
-**coefficient of variation (cv) of expert load**.
-We ran a set of controlled experiments on a 1.2B / 8-expert / top_k=2 model (paired / strength scan / long training / noise ruler / plateau) and observed:
+Two things are widely adopted in MoE training:
 
-1. **Under a single intervention, the change in cv is not proportional to the change in L1** — in the paired experiment cv differs by only 1.4%
-   (~19× its own noise), while L1 differs by 0.1077 (~215× the difference between two repeats);
-   in the long run, cv changes by 11% yet corresponds to L1 0.30, and a 1% change corresponds to L1 0.016 — **there is no stable ratio**
-2. **cv is a scalar: it compresses away the shape of the distribution** — `abN3_r2_s1` has cv **0.3555** and a load range of **2.50×**;
-   `ag_dose_g02` has cv **0.2833** and a range of **3.11×**.
-   **The one with the lower cv has the larger range — the two scalars describe different aspects, and they do not rank the same way.**
-3. **The cross-run difference is far larger than the intervention effect** — this is not "training is stochastic", it is "every run starts from a different initialisation":
-   - **switching to another seed** (5 seeds, 10 pairwise): `L1` spans **0.2752 ~ 0.4736**, median **0.3620**
-   - **switching to another ckpt**: 0.2493 (two different 130-step baselines, each continued) / 0.5638 (two independent trainings)
-   - while the **intervention effect is 0.1077** (same-ckpt noise on the order of 1e-4)
-   **=> The lower bound of the cross-run difference (0.2752) is already 2.6× the intervention effect; the median is 3.4×.**
-4. **After about 60~80 steps the load distribution stops moving beyond the noise** — from step 81 on, `cv` stays at 0.2753 all the way to step 800;
-   two window distributions 400 steps apart differ by `L1` of only **0.0005** (0.14% of the seed-switch median 0.3620).
-   **=> "No measurable effect" is not because the window is too short; the distribution was stable long before.**
+- **Judgement**: using the coefficient of variation (cv) of expert load to argue that load is well balanced;
+- **Intervention**: aux-loss-free additive bias — one scalar per expert, selecting with `TopK(scores + bias)` — to keep it balanced during training.
 
-**Conclusion: comparing routing metrics across runs is unreliable, and mainly not because "training is stochastic",
-but because "every training run starts from a different initialisation". And once the ckpt is fixed, cv still cannot reflect who carries the load — **it is completely invariant to reordering the experts**.**
+We test both on a 1.2B / 8-expert / top_k=2 model (single Ascend 910B4; everything reproducible).
+
+### Main result: additive constant bias cannot restore routing diversity
+
+**Claim**: if every token in a layer orders the experts identically (routing has collapsed to a single top-k set), then any additive intervention of the form `logit_e + b_e` with `b` independent of the token **cannot increase the number of active experts in that layer**. It can only change *which pair* is selected, never *how many* are selected.
+
+The reason is one line of algebra: adding the same constants to every token only shifts the overall ordering, never the relative ordering between tokens.
+
+Four independent pieces of evidence (same code, same data):
+
+| Evidence | What we did | Result |
+|---|---|---|
+| Combinatorics | replaced the whole layer's bias with all-zero / random ±2 / monotone 0..14 | distinct `token→expert-set` combinations per layer **stayed at 1** |
+| Scale-invariance | step size 0.2 → 2.0 (10×), both arms on segment A (130→226) | last-window active **2.11 → 2.07**; segment cv **0.2789 → 0.4889** (cards `aux_C1A` → `aux_G2A`) |
+| Direction-invariance | global bias vs per-layer bias (both segment B) | last-window active 2.14 / 2.21 vs 2.11 with no intervention — same order |
+| Mechanism | set bias by hand, read top-k | layer 4 flips with +0.2; layer 13 does not flip with ±2.0 on a single expert — when it flips it swaps experts, it does not add any |
+
+**Control**: switching to aux loss (a gradient that depends on the token) raises the per-window active experts from 2.11 to **7.14~7.89** (aux from scratch, `card_aux_AUXFROM0`); continuing from the collapsed state gives 5.46~7.29 (`card_aux_LONG260`).
+**⇒ The dividing line is not "global vs per-layer", it is "does the intervention depend on token identity".**
+
+This boundary applies more broadly than to our own method: the aux-loss-free balancing used by the DeepSeek family and by several training frameworks is exactly `TopK(scores + correction_bias)` (e.g. the MindSpore hyper-parallel RFC uses `bias[i] += rate × sign(mean(load) − load[i])`).
+
+### Secondary result: cv hides collapse
+
+1. **Under the same intervention, cv and L1 do not move proportionally** — in the paired run cv differs by 1.4% (~19× its own noise) while L1 differs by 0.1077 (~215× the difference between two repeats); over long training cv moves 11% for L1 0.30 and 1% for L1 0.016 — **no stable ratio**.
+2. **cv is a scalar and throws away the shape of the distribution** — `abN3_r2_s1` has cv **0.3555** with a max/min spread of **2.50×**, while `ag_dose_g02` has cv **0.2833** with a spread of **3.11×**. **The lower cv has the larger spread.**
+3. **Run-to-run spread dwarfs the intervention effect** — across 5 seeds (10 pairs) `L1` falls in **0.2752 ~ 0.4736** (median **0.3620**) while the intervention effect is **0.1077**. **⇒ the lower bound of run-to-run spread is already 2.6× the effect.**
+4. **After about 60~80 steps the load distribution stops moving** — but "stops moving" does not mean "healthy":
+   in the same batch of data, the per-window active experts in `card_aux_BASE5` drop from **5.86 to 2.43** between step 20 and step 40, then lock at 2.14~2.18 from step 60 on;
+   over that span the per-segment cv rises from 0.293 to 0.463 and stabilises. Another baseline (`bd_M0`) instead sits flat at cv 0.2753.
+   **⇒ both are collapsed states, yet cv reads 0.27 in one and 0.46 in the other — it cannot tell which is better.**
+5. **cv is almost unrelated to layer-internal balance** — the sign of the global load fraction agrees with the per-layer sign only **55.7%** of the time (4742 of 8512 slots over 38 windows; per-window range 46.0%~62.5%, median 56.7%).
+   **⇒ This is statistically far from chance (about 10.5σ), but only 5.7 points above it — useless as a predictor of layer-internal balance.**
+
+**Conclusion**: comparing routing metrics across runs is unreliable, mainly not because "training is stochastic" but because "every run starts from a different initialisation". And once the ckpt is fixed, cv still cannot say who carries the load — **it is invariant to expert permutation** — and, more importantly, it cannot say **how many experts are working at all**.
+
+### Relation to the previous release
+
+v0.2.x answered only question ① (metric precision). This release adds question ② and its proof, and redefines the "plateau": **the stability of a structure locked into collapse, not the convergence of training.**
+
+---
+
+## 0. Main Result: The Limit of Additive Bias
+
+### 0.1 Claim and proof
+
+Let `s_e(t)` be the router score of expert `e` for token `t`, and let the selection be `top-k over (s_e(t) + b_e)` with `b` independent of `t`.
+
+For any two experts `i, j` and any two tokens `t1, t2`:
+
+```
+(s_i(t1) + b_i) - (s_j(t1) + b_j) = (s_i(t1) - s_j(t1)) + (b_i - b_j)
+(s_i(t2) + b_i) - (s_j(t2) + b_j) = (s_i(t2) - s_j(t2)) + (b_i - b_j)
+```
+
+Subtracting the two cancels `b`: **the change across tokens of any pairwise score difference is independent of `b`.**
+
+Hence: if all tokens in the layer already order the experts identically (the signs of `s_i(t) - s_j(t)` agree for all `t`), they still agree after adding `b` — every token selects the same top-k set.
+
+**⇒ with `top_k=2` the number of active experts in that layer stays at 2.**
+
+### 0.2 Premise and boundary
+
+The premise is "all tokens order identically". This is not a corner case we picked:
+
+- in the collapsed state we measure `unique_combos = 1` (all 4096 tokens choose the same pair);
+- and that state does not budge for 260 steps (`aux_NOAUX260`: all 13 windows sit between 2.11 and 2.14).
+
+**If tokens already differ in ordering, additive bias can shift the share distribution** — which is precisely why it works as *maintenance* in stable training. **The boundary only appears after collapse.**
+
+**Why the measurement reads 2.11 rather than exactly 2.00** (the proof above says "always 2", so the number needs an explanation):
+
+- **25 of 28 layers are exactly 2** (fully collapsed, a single combination in that layer);
+- **3 layers read 3** (layers 0, 2 and 5) because some of their tokens pick a second combination;
+- averaged over the package, **expert dispatches** outside the layer's top-2 account for only **0.88%** (about 1.76% in token terms, since each token contributes 2 dispatches); but that 0.88% is highly uneven — **layer 5 alone contributes 24.6%**, about **49.2%** in token terms, i.e. nearly half of that layer's tokens switch to a second combination, while the rest are near zero.
+
+**⇒ In other words, collapse is not "100% single combination"; it is "almost all layers locked, a couple with a little slack". Layer 5 sends nearly half its tokens (49.2%) to a second combination and still ends up with only one extra expert (3 instead of 2).**
+**⇒ 2.11 = 2 + 3/28: it reflects "three layers each picked up one expert", not "the average layer uses 2.11 experts".**
+**⇒ The proof states the bounding form (exactly 2); the measured 2.11 is the boundary case, not a counter-example.**
+
+### 0.3 Additional observations
+
+**(a) Pushing a single expert is not enough.** Raising one expert's bias to +2.0 leaves layer 13's top-2 unchanged; only "−1.0 on the layer's hot experts, +1.0 on the rest" (true direction ×5) flips it — and the result is a different pair, still 2 active experts. In layer 4, +0.2 already flips it.
+
+**⇒ the required magnitude differs by more than 10× across layers** (`min(rank2 − rank_k)` ranges from 0.016 to 2.26), but **regardless of magnitude, all it does is swap experts**.
+(A zero-cost check: replacing the whole layer's bias with all-zero / random ±2 / monotone 0..14 leaves the total number of combinations across 28 layers at **28~29** — that is, 1 per layer, 2 in a few layers, consistent with "always 1" in §0.1.)
+
+**(b) Control table (same base ckpt `card_aux_BASE5`; bias arms are 226→322, aux/no-intervention arms are 130→390).**
+
+Both conventions are listed — "cumulative" is the union **within that segment** (counters reset per segment), "last window" is what was actually in use at that moment:
+
+**⚠️ Window lengths differ**: **rows 2~4** are 96-step segments (226→322); **rows 1 and 5** are 260-step segments (130→390).
+
+("Last window" means the final `cv_trace` point that carries `layer_counts_window`; the exact step depends on the card — step 306 for all three segment-B cards, step 390 for the two 260-step cards.)
+**Only compare within the same segment** (among rows 2~4, and the absolute magnitude of rows 1 and 5); do not scale across window lengths (see §7, hard condition 2).
+
+| Group | Card / range | Cumulative active | Last-window active | Segment cv |
+|---|---|---|---|---|
+| no intervention | `aux_NOAUX260` 130→390 | 2.14 | **2.11** | 0.272 |
+| additive bias 0.2 (global) | `aux_C1B` 226→322 | 2.18 | **2.14** | 0.158 |
+| additive bias 2.0 (10×) | `aux_G2B` 226→322 | 2.18 | **2.14** | 0.382 |
+| additive bias 0.2 (per-layer) | `aux_P1B` 226→322 | 2.21 | **2.21** | 0.328 |
+| aux loss 0.01 | `aux_LONG260` 130→390 | 7.86 | **6.36** | 0.143 |
+
+**⇒ the last-window active count of the first four rows stays at 2.11~2.21 while segment cv ranges from 0.158 to 0.382 (2.4×).**
+**⇒ cv alone would suggest the 0.158 row is far better; in fact their active-expert counts are identical.**
+
+### 0.4 What this is good for
+
+If you use aux-loss-free balancing:
+
+1. **It cannot rescue a layer that has already collapsed** — that needs a structural measure (redundant experts / reordering / routing capacity), not a larger bias.
+2. **cv will mislead you**: a better cv may only mean "a different set of experts", not "more experts working".
+3. **Suggested instrumentation** (three lines):
+
+```python
+active = (expert_counts > 0).sum(-1)                     # active experts per layer (sum over the expert axis)
+top_share = expert_counts.max(-1).values / expert_counts.sum(-1).values
+log("moe/active_experts", active.float().mean())
+log("moe/top_share_p90", top_share.float().quantile(0.9))
+```
+
+The first reveals collapse (2 vs 8); the second separates "most layers slightly off" from "a few layers far off".
 
 ---
 
@@ -74,12 +192,12 @@ but because "every training run starts from a different initialisation". And onc
 ```
 README.md              this document
 REPRODUCE.md           reproduction guide (three hard conditions + minimal steps)
-PITFALLS.md            the pitfalls we ran into (24 items)
+PITFALLS.md            the pitfalls we ran into (27 items)
 metrics.py             minimal implementation of cv / L1, runnable as is
 make_figures.py        reproduces the three figures
 check_pair.py          pre/post checks for the paired experiment (the package's main tool)
 README.en.md           English version
-data/                  experimental data (session cards + summary tables)
+data/                  experimental data (session cards + summary tables + probe scripts)
 figures/               the three figures
 LICENSE.md             CC BY 4.0 (data/text) + MIT (code)
 AI-COLLABORATION.md    AI-collaboration statement (who did what, which mistakes the AI made)
@@ -182,7 +300,7 @@ We scanned gamma on the same ckpt (96 steps each):
 > showed that on a different base the same γ can move cv in the opposite direction (`cv` rises from 0.2753 to 0.3403 at γ=0.2). **This further indicates that "optimal dose"
 > cannot be extrapolated across bases.**
 
-⇒ **On Ascend, overshoot shows up as "a smaller improvement"**: `cv` climbs back from `0.1125` (γ=0.1, the minimum) to `0.1287` (0.2) and `0.1639` (0.4), **but stays below the baseline `0.1978`**.
+⇒ **On Ascend, once γ passes 0.1 the improvement shrinks**: `cv` climbs back from `0.1125` (γ=0.1, the minimum) to `0.1287` (0.2) and `0.1639` (0.4), **but stays below the baseline `0.1978`**.
 **This document has no verified data point where the intervention pushed `cv` above the baseline** — the Baidu γ=0.8 point once observed has unverified provenance (see above) and is not used.
 
 > ⚠️ **On Ascend this response is non-monotonic (0.1978 -> 0.1125 -> 0.1287 -> 0.1639). The Baidu dose points are unverified and no conclusion is drawn from them.**
@@ -285,6 +403,18 @@ Estimating more conservatively from the slope over the first 408 steps (0.3009/4
 
 ## 3a. Plateau: after about 60~80 steps the load distribution no longer moves beyond the noise
 
+> **⚠️ Note: this "plateau" is not convergence — it is lock-in.**
+>
+> The three runs in this section are all **no-intervention** baselines (no aux loss, no bias).
+> Subsequent per-window data (`layer_counts_window`, 28 layers × 8 experts) shows that within the same interval
+> the **layer-internal** structure is collapsing:
+> the per-layer active-expert count drops from 5.86 to 2.43 between step 20 and step 40, then locks around 2.18 from step 60 on (`card_aux_BASE5`).
+>
+> **⇒ "the distribution stops moving" = "each layer has only 2 experts working, and they no longer change".**
+> **⇒ This is not good news. It is another way of saying "the model collapsed early in training and locked in".**
+>
+> See §0 and the main claim in the Abstract. The raw observations in this section still stand; the **interpretation** has been corrected.
+
 > **This section addresses an obvious objection: are your negative conclusions only because training was too short?**
 
 **The same base (`seed=101`, same configuration), trained from scratch for three lengths, looking at the per-segment window `cv`:**
@@ -307,8 +437,8 @@ Estimating more conservatively from the slope over the first 408 steps (0.3009/4
 of `cv_every=20`, so `111~130` **overlaps `101~120` by 10 steps** — both read 0.2753, so the conclusion is unaffected,
 but a reader reconstructing the windows will see the overlap.
 
-**（This is exactly what `PITFALLS` item 24 warns about: the same `step` index with a different `cv_every` is a different window.**
-**This section originally described, with 50/100-step windows, a process that only a 20-step resolution reveals; it was corrected after review.)**
+**(This is exactly what `PITFALLS` item 24 warns about: the same `step` index with a different `cv_every` is a different window.
+This section originally described, with 50/100-step windows, a process that only a 20-step resolution reveals; it was corrected after review.)**
 
 **Stronger evidence: back-solve two window distributions 400 steps apart and compare them directly.**
 
@@ -377,7 +507,7 @@ So this document does **not** claim that:
 - some optimal intervention strength exists;
 - that strength can be extrapolated across bases or platforms.
 
-**The one strength-related fact**: on this one Ascend base, `γ` in the range `0.1~0.4` all produced a **measurable** load change
+**The one strength-related fact**: on this one Ascend base, every γ in 0.1~0.4 produced a **measurable** load change
 (`cv` 0.1125 / 0.1287 / 0.1639, baseline 0.1978).
 **That is enough to support the experimental design - "we can produce a measurable change in allocation" - but not enough to support any conclusion about an "optimal value".**
 
@@ -449,7 +579,7 @@ This document does **not** claim that "some universal intervention strength exis
 | Item | Note |
 |---|---|
 | Scale | 1.2B / 8 experts / top_k=2 |
-| **Method-version coverage** | We measure the **pure** aux-loss-free of the V3 era. From V4 on it became "aux-loss-free + a small amount of sequence-wise balance loss" (arXiv:2606.19348), and V4.1 further splits the bias per modality (arXiv:2609.19969) — **neither of these two variants was measured** |
+| **Method-version coverage** | We measure the **pure** aux-loss-free **variant** of the V3 era. From V4 on it became "aux-loss-free + a small amount of sequence-wise balance loss" (arXiv:2606.19348), and V4.1 further splits the bias per modality (arXiv:2609.19969) — **neither of these two variants was measured** |
 | Data | A single corpus (56.35 M tokens; the original record reads 5635 in units of 10⁴); the long-training run actually consumed **53.54 M tokens** (original record 5354 in units of 10⁴, the two sessions added together) |
 | Model extrapolation | **larger models / more experts not verified** |
 | L1 of a ckpt switch | two observations, each **N=1**: 0.2493 (same day, **two different 130-step baselines**, each continued, windows 130 vs 128 steps) and 0.5638 (two independent trainings)<br>**Two observations are not enough for a "typical cross-run value"** |
@@ -484,8 +614,13 @@ If you find a problem, please open an issue — that is better than letting the 
 
 ## 10. If You Remember Only One Sentence
 
-> **cv measures "how concentrated", L1 measures "who gets it".
-> And every training run starts from a different initialisation — switch the seed and the median load difference is 0.3620
-> (smallest pair 0.2752), which is **2.6~3.4×** the intervention effect (0.1077) you want to measure.
-> Worse: after about 60~80 steps this distribution is already stable, and training 10× longer barely moves it.
-> (The one exception is "the very same ckpt file": there the noise is only on the order of 1e-4.)**
+> **Do not judge routing by cv alone** — it tells you how evenly the shares are split, not how many experts are working.
+> What we measured: at a global cv of 0.22, only 2.1 out of 8 experts per layer were receiving any tokens.
+>
+> **And aux-loss-free additive bias cannot fix that** — it gives each expert a constant, identical for every token,
+> so it does not change the ordering between tokens: a collapsed layer keeps its 2 experts.
+> A larger step does not help (not even 10×) and going per-layer does not help either — the dividing line is whether the intervention depends on token identity.
+>
+> Incidentally: cross-run spread (switching the seed, L1 median 0.3620) is more than 3× the intervention effect (0.1077)
+> you want to measure, and after about 60~80 steps the distribution stops moving — so neither "train longer" nor "try another seed"
+> rescues a single comparison. (The one exception is the very same ckpt file: there the noise is on the order of 1e-4.)

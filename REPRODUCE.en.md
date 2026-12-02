@@ -226,6 +226,47 @@ measured vs predicted `L1` should be **< 0.005** (0.0003 in this repository).
 
 ---
 
+### D. The limit of additive bias (§0, main result)
+
+**What this package can do directly (no dependencies, cards only)** — verify the "cv moves, coverage does not" half:
+
+```python
+import json
+for tag in ['aux_NOAUX260','aux_C1B','aux_G2B','aux_P1B','aux_LONG260']:
+    c = json.load(open(f'data/session_cards/card_{tag}.json'))
+    win = [p for p in c['cv_trace'] if p.get('layer_counts_window')][-1]['layer_counts_window']
+    active = sum(sum(1 for v in r if v > 0) for r in win) / len(win)
+    print(f"{tag:14s} last-window active {active:.2f}  segment cv {c['expert_load_cv']:.4f}")
+```
+
+Expected output (matches the §0.3 table exactly):
+
+```
+aux_NOAUX260   last-window active 2.11  segment cv 0.2724
+aux_C1B        last-window active 2.14  segment cv 0.1575
+aux_G2B        last-window active 2.14  segment cv 0.3822
+aux_P1B        last-window active 2.21  segment cv 0.3279
+aux_LONG260    last-window active 6.36  segment cv 0.1433
+```
+
+**⇒ the first four rows sit at 2.11~2.21 while cv ranges from 0.1575 to 0.3822 (2.4×).**
+
+---
+
+### D′. The other half of the evidence needs training code (not in this package)
+
+"Set bias by hand and watch whether top-k swaps experts without adding any" requires the model `forward`, hence the
+training loop (`train.py` / `config.py` / `moe.py` / `session_ckpt.py`). **Those four files are not part of this release** —
+this is an analysis package (`metrics.py` / `make_figures.py` / `check_pair.py`).
+
+The probe scripts ship under `data/` (`probe_bias.py` / `probe2_margin.py` / `probe3_summary.py` / `verify_perm.py`) as a reference for
+anyone who has the training code; they **expect the repo root on `sys.path`** and need `PROBE_CKPT` pointing at a 130-step base ckpt.
+Without those four dependencies they exit with `ModuleNotFoundError`, which is expected.
+
+**So: §0's proof and the coverage contrast can be reproduced from this package alone; the direct "set bias by hand" observation needs the upstream training code.**
+
+---
+
 ## Checking whether a card is self-consistent (zero cost)
 
 Any card that was trained from scratch, carries a `cv_trace`, and stores cumulative statistics can be checked:

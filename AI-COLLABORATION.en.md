@@ -21,7 +21,9 @@ There were **four** later corrections:
 Every claim is backed by an evidence chain traceable to raw session cards.
 
 
-## Who did what
+## Detailed version
+
+### Who did what
 
 | Step | Executed by | Note |
 |---|---|---|
@@ -33,7 +35,7 @@ Every claim is backed by an evidence chain traceable to raw session cards.
 | **Pre-release review** | **a separate AI agent with its own context** | it does not see the main thread's conversation and audits files and recomputes independently; **but it is spawned by the main process, so it is not an external third party** |
 | **Final decision to publish** | **human** | — |
 
-## Why this is acceptable
+### Why this is acceptable
 
 **Because the evidence chain does not depend on what the AI says.**
 
@@ -44,7 +46,7 @@ Every claim is backed by an evidence chain traceable to raw session cards.
 
 **The reader does not need to trust any narrative — only to run it once.**
 
-## What the AI got wrong
+### What the AI got wrong
 
 **A statement that only says "AI assisted" without saying "how often the AI was wrong" is dishonest.**
 
@@ -57,17 +59,17 @@ During this work the AI was **proven wrong more than ten times**, including:
 - **batch text replacement silently failing** twice while we believed the edits had landed → caught by independent review (item 10)
 
 **All of these are recorded in `PITFALLS.md`.**
-`PITFALLS.md` now contains **24 items**, and **each item is a mistake that we (human or AI) actually made and that was caught** —
+`PITFALLS.md` now contains **27 items**, and **each item is a mistake that we (human or AI) actually made and that was caught** —
 the reader can count them directly, which is more reliable than any number we report about ourselves.
 
 **We publish them because a narrative that never errs is more suspicious than a process that errs and checks itself.**
 
-## Data integrity
+### Data integrity
 
 - Every session card is written automatically by the training script at the end of a run; none were hand-edited
 - The `status` field records whether a run was judged unusable (7 runs are voided and **kept, not deleted**)
 - Training logs are archived in the experiment directory and available on request
 
-## If you find a problem
+### If you find a problem
 
 **Please open an issue.** This is work in progress; undiscovered errors cannot be ruled out.

@@ -223,6 +223,47 @@ done
 
 ---
 
+### D. 加性偏置的边界（§0 主结论）
+
+**本包能直接做的（零依赖，只用卡）**：验证「cv 会变、覆盖度不变」这一半。
+
+```python
+import json
+for tag in ['aux_NOAUX260','aux_C1B','aux_G2B','aux_P1B','aux_LONG260']:
+    c = json.load(open(f'data/session_cards/card_{tag}.json'))
+    win = [p for p in c['cv_trace'] if p.get('layer_counts_window')][-1]['layer_counts_window']
+    active = sum(sum(1 for v in r if v > 0) for r in win) / len(win)
+    print(f"{tag:14s} 末窗口活跃 {active:.2f}  段 cv {c['expert_load_cv']:.4f}")
+```
+
+期望输出（与 §0.3 表逐字一致）：
+
+```
+aux_NOAUX260   末窗口活跃 2.11  段 cv 0.2724
+aux_C1B        末窗口活跃 2.14  段 cv 0.1575
+aux_G2B        末窗口活跃 2.14  段 cv 0.3822
+aux_P1B        末窗口活跃 2.21  段 cv 0.3279
+aux_LONG260    末窗口活跃 6.36  段 cv 0.1433
+```
+
+**⇒ 前四行活跃 2.11~2.21，而 cv 从 0.1575 到 0.3822（2.4 倍）。**
+
+---
+
+### D′. 另一半证据需要训练代码（不在本包）
+
+「手工设 bias、看 top-k 是否只换人不增人」需要模型的 `forward`，因此需要训练主循环
+（`train.py` / `config.py` / `moe.py` / `session_ckpt.py`）。**这四个文件不在本发布包内**，
+本包是分析包（`metrics.py` / `make_figures.py` / `check_pair.py`）。
+
+对应的探针脚本放在 `data/` 下（`probe_bias.py` / `probe2_margin.py` / `probe3_summary.py` / `verify_perm.py`），
+仅供拿到训练代码的人参考；它们**依赖仓库根在 `sys.path`**，且需要 `PROBE_CKPT` 指向一个 130 步 base ckpt。
+若你的环境里没有这四项依赖，脚本会以 `ModuleNotFoundError` 退出，这是预期行为。
+
+**因此，§0 的「证明 + 覆盖度对照」可由本包独立复现；「手工设 bias 的直接观察」需要上游训练代码。**
+
+---
+
 ## 判定一张卡是否自洽（零成本）
 
 任何「从零训练 + 有 `cv_trace` + 存累计口径」的卡，都可以自查：

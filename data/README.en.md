@@ -9,8 +9,8 @@ This directory contains the session cards and the summary table of the experimen
 
 > **⚠️ The summary table does not cover every card — this is a known inconsistency in this package (v0.2.0).**
 >
-> This directory currently holds **93 session cards** plus **one file under `logit_dump/` (not a card)**, but `summary.csv` has only **65 rows**.
-> The 29 cards that are missing belong to the new batches made after 2026-11-20:
+> This directory currently holds **104 session cards** plus **one file under `logit_dump/` (not a card)**, but `summary.csv` has only **65 rows**.
+> The 39 cards that are missing belong to the new batches made after 2026-11-20:
 > `card_seed102~105`, `card_bd_M0/MC/M2/M4`, `card_bd_long400/long800/Vfix/Vcum`,
 > `card_1118_base_a/b`, `card_aa_*`, `card_c4_E*` and so on.
 >
@@ -45,14 +45,16 @@ each layer carrying `logit_mean[8]` / `advantage[8]` / `max_adv` / `argmax`.
 | `ce_ema` | the smoothed value; **use this one** when comparing across runs |
 | `bias_abs_mean` / `bias_abs_max` | the measured intervention strength |
 
-## ⚠️ Recomputing `cv` from `expert_load` gives a slightly different value (≤2.6e-4)
+## ⚠️ Recomputing `cv` from `expert_load` gives a slightly different value (≤2.8e-4, sample-std convention)
 
 The `expert_load_cv` stored in a card is **computed from full-precision `counts`**;
 the `expert_load` array, by contrast, is **rounded to 4 decimal places**.
 
-So: **if you take the 8 numbers in `expert_load` and recompute `cv` yourself, your result will differ from the `expert_load_cv` stored in the card by at most `2.6e-4`.**
-(Measured across the 93 cards that carry a `cv`: about `1e-4` on average, `2.58e-4` at most, in `card_c4_E0`.)
+So: **if you take the 8 numbers in `expert_load` and recompute `cv` yourself, your result will differ from the `expert_load_cv` stored in the card by at most `2.8e-4`.**
+(Measured across the 103 cards that carry a `cv`: median `6.0e-5`, `2.79e-4` at most, in `card_aux_P1A`; next `2.58e-4` in `card_c4_E0`.)
 
+> **Use the sample standard deviation (divide by n−1, `ddof=1`) — the same convention as `metrics.py` and the stored `expert_load_cv`.** Using the population standard deviation (divide by n) produces a completely different number (median deviation 1.7e-2, worst 1.8e-1); that is a convention error, not a data error.
+>
 > **This comes from rounding; it is not an error.** For example `card_ag_long_s2` has `expert_load_cv = 0.3465`,
 > whereas recomputing from its 8 rounded values gives `0.3467` — both are correct, just at different precision.
 >

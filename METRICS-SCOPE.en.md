@@ -103,6 +103,39 @@ only the restored L1 can see it
 
 ---
 
+## 4b. Two "coverage" metrics (new in this release)
+
+The four metrics above all describe **shares** (who gets more, who gets less). Load balancing has a more basic dimension too: **how many experts are working at all**.
+
+| Metric | Definition | Sees | Does not see |
+|---|---|---|---|
+| `cv` | coefficient of variation of the 8 shares | whether shares are even | how many experts are used at all |
+| **active experts** | per layer, count of `counts > 0` (averaged over layers) | collapse (2 vs 8) | the shape of the share distribution |
+| **P90 max share** | P90 of per-layer `max(share)` | whether a few layers are far off | small deviations across many layers |
+
+**Why you need both**:
+
+```
+Measured on the same base, both segment B (226→322, i.e. the second segment, 96 steps):
+  additive bias gamma=0.2   last-window active 2.14   segment cv 0.158
+  additive bias gamma=2.0   last-window active 2.14   segment cv 0.382
+=> cv differs by 2.4x while coverage is identical.
+
+(The two quantities use different clocks — active is "last window", cv is "whole segment" — so a row that mixes them must say so; otherwise it is exactly the trap in PITFALLS item 27.)
+```
+
+**How to collect it** (three lines in the training loop):
+
+```python
+active = (expert_counts > 0).sum(-1)                     # active experts per layer (sum over the expert axis)
+top_share = expert_counts.max(-1).values / expert_counts.sum(-1).values
+log("moe/active_experts", active.float().mean()); log("moe/top_share_p90", top_share.float().quantile(0.9))
+```
+
+**Convention warning**: `expert_counts` must be counted **per window** (reset every logging interval), not cumulatively over the whole run — the cumulative count is a union and absorbs early diversity (we measured a layer reading "6.2 cumulative, 2.1 per window").
+
+---
+
 ## 5. Conclusions
 
 | Metric | Sees | Does not see |

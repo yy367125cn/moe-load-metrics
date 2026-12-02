@@ -1,10 +1,5 @@
 # The Pitfalls We Ran Into
 
-> **Added 2026-11-21: these leaks were only cleared in v0.2.1** — `0.10` in the body of PITFALLS entry 3 and
-> `0.10 / 0.06` in the first hard condition of `REPRODUCE` were still present in the v0.2.0 release.
-> **This is the third recurrence of the same trap in this repository.** It shows that "grep once afterwards" is not a
-> reliable habit; it has to be a script that scans every number before a release.
-
 > Why this section exists: **every item below once made one of our conclusions wrong**,
 > and each has the same signature — **every number is individually correct, but together they are false.**
 
@@ -78,7 +73,7 @@ so as soon as any item failed it raised `NameError` instead of exiting cleanly.
 
 **We wrote something to "prevent silent failure", and it silently failed.**
 
-**Fix: any code that is supposed to exist/alert on failure must be triggered once and have its behaviour verified.**
+**Fix: any code that is supposed to exit or alert on failure must be triggered once and have its behaviour verified.**
 
 ### 7. Silent downgrade on the platform
 
@@ -129,6 +124,12 @@ and "bias 0→0.2 improves by 19%").
 **Why this item is kept: it is the only entry in this repository that records us retracting a
 conclusion we had already published.** Deleting it would hide the evidence that this project
 corrects itself.
+
+
+> **Added 2026-11-21: these omissions were only cleared in v0.2.1** — `0.10` in the body of PITFALLS entry 3 and
+> `0.10 / 0.06` in the first hard condition of `REPRODUCE` were still present in the v0.2.0 release.
+> **This is the third recurrence of the same trap in this repository.** It shows that "grep once afterwards" is not a
+> reliable habit; it has to be a script that scans every number before a release.
 
 ---
 
@@ -339,7 +340,7 @@ def restore(load, perm):
 ```
 
 **Two questions decide which one to use**:
-| Asking what | Use which |
+| Question | Which to use |
 |---|---|
 | did the same experts get different shares | **after restoring** |
 | do the share distributions of two configurations have a similar shape | not restored |
@@ -547,13 +548,6 @@ coexist at once**, and the card carries only the single `cv_every` field as a hi
 
 ---
 
-## In One Sentence
-
-> **"All metrics green but the thing is broken" is not a bug; it is a class of bug.
-> It shows up at the analysis layer, the implementation layer, and the platform layer — the only general defence is "read it back and verify".**
-
----
-
 ### 25. Verifying the artifacts is not the same as verifying the tools
 
 Before releasing v0.2.0 we checked: `zip` size, all 118 `MANIFEST` hashes, the audit script
@@ -585,3 +579,71 @@ what our older documents said, so it looked like a successful reproduction.
 
 **Fix (adopted)**: `check_pair.py` now carries `restore(load, perm)` and prints a `note:` line
 when it restores; `REPRODUCE` gained a section on undoing `reorder_perm` before comparing `L1`.
+
+---
+
+### 26. Additive constant bias cannot restore routing diversity (this is maths, not a bug)
+
+We spent three days trying to make "one bias per expert" (session-boundary updates / online updates / per-layer updates)
+rescue already-collapsed layers. All of it failed. In the end the failure was not a parameter problem:
+
+```
+selection:  top-k over (s_e(t) + b_e),   b independent of t
+
+(s_i(t1)+b_i) - (s_j(t1)+b_j) = (s_i(t1)-s_j(t1)) + (b_i-b_j)
+(s_i(t2)+b_i) - (s_j(t2)+b_j) = (s_i(t2)-s_j(t2)) + (b_i-b_j)
+subtracting cancels b  =>  the cross-token change of any pairwise gap is independent of b
+```
+
+**⇒ if every token in a layer orders the experts identically (collapse), they still do after adding any constant bias —
+and with top_k=2 the number of active experts remains 2.**
+
+Measured on the same base ckpt (`card_aux_BASE5`; bias arms are 96-step segments 226→322, aux/no-intervention arms are 260-step segments 130→390; both conventions shown — see item 27):
+
+| Group | Card | Cumulative | Last window | Segment cv |
+|---|---|---|---|---|
+| no intervention | `aux_NOAUX260` (130→390) | 2.14 | 2.11 | 0.272 |
+| additive bias 0.2 (global) | `aux_C1B` (226→322) | 2.18 | 2.14 | 0.158 |
+| additive bias 2.0 (10×) | `aux_G2B` (226→322) | 2.18 | 2.14 | 0.382 |
+| additive bias 0.2 (per-layer) | `aux_P1B` (226→322) | 2.21 | 2.21 | 0.328 |
+| aux loss 0.01 | `aux_LONG260` (130→390) | 7.86 | 6.36 | 0.143 |
+
+**⇒ the last-window active count of the first four rows stays at 2.11~2.21 while segment cv ranges from 0.158 to 0.382 (2.4×).**
+**⇒ cv alone would suggest the 0.158 row is far better; the active-expert counts are identical.**
+**⇒ the dividing line is not "global vs per-layer", it is "does it depend on token identity".**
+
+**Criterion**: to judge a balancing scheme, first ask whether it varies per token.
+A constant offset cannot make an already-identical ordering diverge.
+
+---
+
+### 27. The same field means two different quantities under "cumulative" and "per-window"
+
+We got this wrong five times, each time concluding the opposite of the truth:
+
+```
+(1) "load locks after 51 steps"     <- a 50-step window averaged away the overshoot
+(2) "aux saves 22% capacity"        <- global max instead of per-layer max (2.5x apart)
+(3) "cv has a floor of 0.13"        <- cumulative cv over an 88-step window, not comparable
+(4) "activity 7.8, zero variance"   <- cumulative counts instead of per-window counts
+(5) "base is healthy (activity 6.18)" <- cumulative counts are a UNION: early diversity is summed in
+```
+
+**Root cause**: cumulative counts = "experts ever used during the whole run" (a union),
+while per-window counts = "experts actually in use in that window". The same layer can read 6.2 cumulative and 2.1 per window.
+
+**Fix**:
+- every card reports both (cumulative + last window) and notes they can differ by 1.5~3x;
+- any question about "the state at that time" must use the per-window snapshot (`layer_counts_window` in `cv_trace`);
+- cumulative answers only "which experts were ever used", never "how many are in use now".
+
+---
+
+---
+
+## In One Sentence
+
+> **"All metrics green but the thing is broken" is not a bug; it is a class of bug.
+> It shows up at the analysis layer, the implementation layer, and the platform layer — the only general defence is "read it back and verify".**
+
+---
