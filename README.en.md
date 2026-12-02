@@ -7,7 +7,7 @@
 > **Cite**: concept DOI `10.5281/zenodo.24404734` (always resolves to the latest version);
 > for the DOI of a specific reproducibility snapshot, take the version DOI from the
 > [Zenodo record](https://doi.org/10.5281/zenodo.24404734)
-> (v0.2.0 = `10.5281/zenodo.24404735`; v0.2.1 gets a new number on archiving).
+> (v0.2.0 = `10.5281/zenodo.24404735`; **v0.3.0 = `10.5281/zenodo.24758692`**).
 
 > **v0.3.0 — main changes (this release):**
 >
