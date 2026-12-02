@@ -10,7 +10,14 @@ import os
 
 
 def _setup():
-    import matplotlib
+    try:
+        import matplotlib
+    except ImportError:
+        raise SystemExit(
+            "make_figures.py needs matplotlib (the only third-party dependency "
+            "of this package). Install it with:  pip install matplotlib\n"
+            "metrics.py and check_pair.py need nothing beyond the standard library."
+        ) from None
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     # 中文字体：优先用系统里存在的，找不到就退回英文标签

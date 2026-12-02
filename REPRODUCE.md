@@ -17,8 +17,22 @@
 
 ### 第 0 步：环境
 
+**本包的分析脚本按依赖分三档：**
+
+```
+metrics.py        只用标准库          → 开箱即用
+check_pair.py     只用标准库          → 开箱即用
+make_figures.py   需要 matplotlib     → pip install matplotlib
+data/probe_*.py   需要 torch + 训练代码 → 不在本包内，见 §D'
+```
+
 ```bash
-pip install torch numpy matplotlib
+# 只做指标复算与配对检查（不需要装任何东西）
+python metrics.py --cards data/session_cards
+python check_pair.py --csv data/summary.csv
+
+# 想重画三张图，才需要装 matplotlib
+pip install matplotlib
 ```
 
 ### 第 1 步：做一个基线 ckpt

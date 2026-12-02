@@ -18,7 +18,12 @@
 ### Step 0: Environment
 
 ```bash
-pip install torch numpy matplotlib
+# metrics and pair checks need nothing beyond the standard library
+python metrics.py --cards data/session_cards
+python check_pair.py --csv data/summary.csv
+
+# only needed to re-draw the three figures
+pip install matplotlib
 ```
 
 > Code blocks below are translated for readability; the actual scripts in this
