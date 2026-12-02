@@ -131,7 +131,7 @@ The premise is "all tokens order identically". This is not a corner case we pick
 
 **If tokens already differ in ordering, additive bias can shift the share distribution** — which is precisely why it works as *maintenance* in stable training. **The boundary only appears after collapse.**
 
-**Why the measurement reads 2.11 rather than exactly 2.00** (the proof above says "always 2", so the number needs an explanation):
+**Why the measurement reads 2.11 rather than exactly 2.00** (the proof above says "always 2" while the measured number is 2.11 — here is why):
 
 - **25 of 28 layers are exactly 2** (fully collapsed, a single combination in that layer);
 - **3 layers read 3** (layers 0, 2 and 5) because some of their tokens pick a second combination;
@@ -405,10 +405,13 @@ Estimating more conservatively from the slope over the first 408 steps (0.3009/4
 
 > **⚠️ Note: this "plateau" is not convergence — it is lock-in.**
 >
-> The three runs in this section are all **no-intervention** baselines (no aux loss, no bias).
-> Subsequent per-window data (`layer_counts_window`, 28 layers × 8 experts) shows that within the same interval
-> the **layer-internal** structure is collapsing:
-> the per-layer active-expert count drops from 5.86 to 2.43 between step 20 and step 40, then locks around 2.18 from step 60 on (`card_aux_BASE5`).
+> The three runs in this section are all **no-intervention** baselines (no aux loss, no bias); their `cv` does settle at 0.2753 after 60~80 steps (adjacent windows differ by 0.0001).
+>
+> **But "cv is stable" is not the same as "the structure is static".** Per-window data from another no-intervention baseline (`card_aux_BASE5`) shows:
+> the per-layer active-expert count drops from **5.86 to 2.43** between step 20 and step 40, then locks around 2.18 from step 60 on —
+> while that same run's segment `cv` rises from **0.293 to 0.463** and then stabilises.
+>
+> **⇒ Both runs collapsed, yet cv reads 0.27 in one and 0.46 in the other. This is exactly the "cv cannot tell which is better" point of §0.**
 >
 > **⇒ "the distribution stops moving" = "each layer has only 2 experts working, and they no longer change".**
 > **⇒ This is not good news. It is another way of saying "the model collapsed early in training and locked in".**

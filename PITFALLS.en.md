@@ -118,7 +118,7 @@ and "bias 0→0.2 improves by 19%").
 > **2) A conclusion obtained from a follow-up measurement must itself be independently re-checked in the next round of experiments —**
 > **otherwise you will grow a whole tree of derived conclusions on an unverified premise.**
 
-> A sturdier approach: gather all numbers into a single `numbers.md`, and have the body reference
+> A sturdier approach: gather all numbers into a single `numbers.md` (illustrative name), and have the body reference
 > them instead of hard-coding them — then changing one place suffices.
 
 **Why this item is kept: it is the only entry in this repository that records us retracting a
@@ -403,7 +403,7 @@ So here is an executable version — **after editing, scan these three places**:
 **What to search**: use the old number and the old wording (e.g. "locked", "both platforms", "`N=1`") as keywords,
 search each language version — **there should be zero hits**.
 
-**A sturdier approach**: gather the outward-facing numbers in one place (e.g. `numbers.md`) and have the body reference them rather than hard-coding them.
+**A sturdier approach**: gather the outward-facing numbers in one place (e.g. `numbers.md` (illustrative name)) and have the body reference them rather than hard-coding them.
 
 ### 20. The silent-downgrade family: you think you are measuring A, but you are measuring B
 

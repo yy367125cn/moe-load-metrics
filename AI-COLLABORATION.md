@@ -36,7 +36,7 @@
 
 **因为证据链不依赖 AI 的"说法"。**
 
-- 绝大多数数字都能在 `data/summary.csv` 或 `data/session_cards/` 里直接找到；少数（如图表数据）由 `data/data_for_figures.json` 生成，属例外
+- 绝大多数数字都能在 `data/summary.csv` 或 `data/session_cards/` 里直接找到；少数（如图表数据）由 `data_for_figures.json`（仓库根目录） 生成，属例外
 - 三张图可以用 `make_figures.py` 从数据文件**逐字节重生成**
 - 三个脚本可以直接跑，输出可核对
 - 配对检查可以用 `check_pair.py` 复现

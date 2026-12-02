@@ -194,6 +194,13 @@ If you recompute by hand, use the same `restore`.
 
 ## Reproducing the three new pieces of evidence in this version
 
+> **⚠️ This section (A / B / C) needs the training code.**
+> The `train.py` below and its dependencies (`config.py` / `moe.py` / `session_ckpt.py`) are **not part of this release** —
+> this is an analysis package and does not ship the training loop. To run this section, place the repository's training code alongside.
+>
+> **What this package can reproduce on its own**: the metric recomputation in step 5 above, the pair checks in `check_pair.py`,
+> §D below (verifying coverage from the cards), and the permutation-invariance demo in `metrics.py --demo`.
+
 ### A. Plateau (section 3a)
 
 ```bash
