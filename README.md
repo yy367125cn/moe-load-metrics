@@ -544,6 +544,35 @@ https://arxiv.org/abs/2510.11370
 （Ascend 1e-4~6e-4；百度 0，逐位相同），
 与"完全相同的条件也可能分叉"一致——**且我们给出了量级**。
 
+### 6.2b 2026 年那一簇：十几篇论文在从不同角度说同一件事（本版新增）
+
+这一节是**给别人用的**，不是给我们自己用的。
+
+2026 年下半年，至少有十几篇独立工作从不同侧面指出：**用负载份额来判断 MoE 路由好不好，是不够的**。
+它们之间基本互不引用，读者很难意识到「这是一个方向，不是十几篇孤立的抱怨」。
+这里把它们串起来，省掉检索的时间。
+
+| 论文 | 一句话 | 和本文的关系 |
+|---|---|---|
+| [130] *Routing in Gradient Space: Balanced Usage Is Not Expert Specialization*（arXiv:2609.36724） | 负载可以分得很匀，同时把不兼容的训练信号塞进同一批专家 | **命题完全相同**：负载均衡 ≠ 专家特化 |
+| [131] *Rethinking MoE Load Balancing as Feedback Control*（arXiv:2611.09252） | 把 per-expert routing bias 当控制输入、负载偏差当控制误差；指出以往只在 stationary 数据上评估 | 给了我们这条边界一个**控制论框架**：我们证明的正是「控制误差恒为零时控制无效」 |
+| [132] *Exact Quantile Balancing and Load-Error Injection for Mixture-of-Experts*（arXiv:2609.28053） | 提出精确分位数均衡；指出 token-independent 的专家 bias 无法保证 microbatch 级均衡 | **落在同一条边界上**：我们证明的是更极端的情形（完全塌缩时连份额都改不了覆盖度） |
+| [133] *When Load-Balancing Goes Too Far: Expert Pruning in Over-Dispersed MoE*（arXiv:2609.04453） | 过度均衡会让 token 近似均匀分布、**专家重要性信号崩掉** | **和本文最贴近**：均衡做得越好，路由携带的信息越少 |
+| [134] *Spectral-MoE: Heterogeneous Per-Layer Expert Utilization*（arXiv:2610.19232） | 指出各层的专家利用率不应该相同 | 支持本文的**逐层视角**：全局指标会掩盖层间差异 |
+| [135] *Expert Coupling in MoE Pretraining*（arXiv:2610.09372） | EP32 + top-2 时集合通信占训练步 45%；预训练早期路由已呈相关性 | 说明**早期路由状态**有长期后果，与本文的「第 40 步锁死」一致 |
+| [136] *MoE Pretraining: Parallelism Layout Changes the Model, Not Quality*（arXiv:2611.15271） | 改并行布局会改变模型本身，但不改变质量 | 已在 §6.1 详述 |
+| [137] *TopoEP: Topology-Aware Load Balancing*（arXiv:2609.35481） | 动态路由在大规模 EP 训练中造成严重不均衡，热专家所在 GPU 变成 straggler | 提供了「为什么要关心这个指标」的工程动机 |
+| [138] *GaP-MoE: Explicit Expert Specialization via Orthogonal Gradient Accumulation*（arXiv:2610.29355） | 指出 router-based 方法仍然容易发生 routing collapse，改用正交梯度累积 | 与本文的「collapse 是真实存在的失败模式」一致 |
+| [139] *Zepp: Accelerating Distributed MoE Serving under Relaxed Balance Constraints*（arXiv:2610.11158） | 把均衡当作**约束**而不是优化目标；指出为均衡引入的操作本身也可能很贵 | 与本文「均衡不是越好越好」同向 |
+| [140] *PMR: MoE Routing with Shared Prototypes and Congestion Pricing*（arXiv:2611.19413） | 把输入匹配与专家分配拆开建模 | 属于「改结构」这一路，正好是本文 §0.4 建议的方向 |
+| [141] *Communicate the Change: Efficient Expert Parallelism via Activation Compression*（arXiv:2611.22215） | EP 同步集合通信是扩展瓶颈 | 工程动机 |
+| [142] *HobbyLM: A Sparse MoE Model Family on a Hobby Budget*（arXiv:2610.34582） | 小预算下单变量消融的 MoE 实践，用 sigmoid routing + aux-loss-free 均衡 | 实验条件与本文最接近（都是小规模），可直接对照 |
+
+**⇒ 如果只读两篇**：[133]（均衡过度毁掉信息）和 [131]（把均衡写成反馈控制）。前者和本文命题最近，后者给了本文结论一个更一般的框架。
+
+> **注**：上表的一句话摘要取自各论文标题与摘要，**未逐一复现它们的实验**。若某条摘要有偏差，以原文为准。
+
+---
 ### 6.3 我们**没有**采用的说法
 
 本文**不**声称"存在某个普适的干预强度"。见第五节的限定。

@@ -561,6 +561,33 @@ That paper suggests recording the routing distribution and replaying it, rather 
 (Ascend 1e-4~6e-4; Baidu 0, bit-identical),
 consistent with "even identical conditions can diverge" — **and we provide the magnitude**.
 
+### 6.2b The 2026 cluster: a dozen papers pointing the same way (new in this release)
+
+This section is for other people, not for us.
+
+In the second half of 2026, at least a dozen independent papers argued from different angles that **judging MoE routing by load share alone is not enough**. They barely cite each other, so a reader has no easy way to see that this is a direction rather than a dozen isolated complaints. Collected here to save the search.
+
+| Paper | In one line | Relation to this work |
+|---|---|---|
+| [130] *Routing in Gradient Space: Balanced Usage Is Not Expert Specialization* (arXiv:2609.36724) | Load can be spread evenly while incompatible training signals are pushed into the same experts | **Same claim**: balanced usage is not specialization |
+| [131] *Rethinking MoE Load Balancing as Feedback Control* (arXiv:2611.09252) | Treats the per-expert routing bias as a control input and load deviation as control error; notes earlier work was evaluated only on stationary data | Gives our boundary a **control-theoretic frame**: we prove the case where control error stays zero |
+| [132] *Exact Quantile Balancing and Load-Error Injection for Mixture-of-Experts* (arXiv:2609.28053) | Exact quantile balancing; notes that token-independent expert bias cannot ensure microbatch-level balance | **Same boundary**, one step less extreme than ours (we take full collapse) |
+| [133] *When Load-Balancing Goes Too Far: Expert Pruning in Over-Dispersed MoE* (arXiv:2609.04453) | Over-balancing makes tokens nearly uniform and **destroys the importance signal** | **Closest to us**: the better the balance, the less the routing carries |
+| [134] *Spectral-MoE: Heterogeneous Per-Layer Expert Utilization* (arXiv:2610.19232) | Per-layer utilization should not be identical across layers | Supports our per-layer view: global metrics hide inter-layer differences |
+| [135] *Expert Coupling in MoE Pretraining* (arXiv:2610.09372) | At EP32 + top-2, collectives take 45% of a step; routing is already correlated early in pretraining | Early routing state has lasting consequences, matching our "locked at step 40" |
+| [136] *MoE Pretraining: Parallelism Layout Changes the Model, Not Quality* (arXiv:2611.15271) | Changing the parallelism layout changes the model but not quality | Detailed in §6.1 |
+| [137] *TopoEP: Topology-Aware Load Balancing* (arXiv:2609.35481) | Dynamic routing causes severe imbalance at scale; GPUs hosting hot experts become stragglers | Engineering motivation for caring about this metric |
+| [138] *GaP-MoE: Explicit Expert Specialization via Orthogonal Gradient Accumulation* (arXiv:2610.29355) | Router-based methods remain prone to routing collapse; proposes orthogonal gradient accumulation instead | Agrees that collapse is a real failure mode |
+| [139] *Zepp: Accelerating Distributed MoE Serving under Relaxed Balance Constraints* (arXiv:2610.11158) | Treats balance as a constraint rather than an objective; the operations added for balance can themselves be costly | Same direction as "more balance is not always better" |
+| [140] *PMR: MoE Routing with Shared Prototypes and Congestion Pricing* (arXiv:2611.19413) | Models input matching and expert allocation separately | A structural approach — exactly what §0.4 suggests |
+| [141] *Communicate the Change: Efficient Expert Parallelism via Activation Compression* (arXiv:2611.22215) | EP collectives are the scaling bottleneck | Engineering motivation |
+| [142] *HobbyLM: A Sparse MoE Model Family on a Hobby Budget* (arXiv:2610.34582) | Small-budget MoE with single-variable ablations, sigmoid routing + aux-loss-free balancing | Closest experimental setting to ours; directly comparable |
+
+**⇒ If you only read two**: [133] (over-balancing destroys the signal) and [131] (balance as feedback control). The first is closest to our claim; the second gives our result a more general frame.
+
+> **Note**: the one-line summaries above are taken from titles and abstracts; **we did not reproduce their experiments**. Where a summary disagrees with the paper, the paper wins.
+
+---
 ### 6.3 Claims We Did **Not** Adopt
 
 This document does **not** claim that "some universal intervention strength exists". See the caveats in Section 5.
