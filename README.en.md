@@ -582,8 +582,11 @@ In the second half of 2026, at least a dozen independent papers argued from diff
 | [140] *PMR: MoE Routing with Shared Prototypes and Congestion Pricing* (arXiv:2611.19413) | Models input matching and expert allocation separately | A structural approach — exactly what §0.4 suggests |
 | [141] *Communicate the Change: Efficient Expert Parallelism via Activation Compression* (arXiv:2611.22215) | EP collectives are the scaling bottleneck | Engineering motivation |
 | [142] *HobbyLM: A Sparse MoE Model Family on a Hobby Budget* (arXiv:2610.34582) | Small-budget MoE with single-variable ablations, sigmoid routing + aux-loss-free balancing | Closest experimental setting to ours; directly comparable |
+| [143] *Scale, Timing, and Structure Outside the Experts: Auditing Expert Specialisation in a Financial MoE* (arXiv:2612.08821) | Audits four probes for "expert specialisation" and finds every reported signal is removed by a targeted control, falls below a pre-fixed negligibility threshold, or does not depend on the routed experts; also **plants specialisations of known size to bound probe sensitivity** | **Closest in spirit**: also auditing a widely believed measure. They additionally bound what the probe could miss — we do not |
+| [144] *Learning Token-Population Geometry for Sparse Mixture-of-Experts* (arXiv:2612.07026) | "Load balancing regulates expert traffic, not how assigned representations are organized"; uses selection-only bias to regulate utilization separately | Same direction, and it uses exactly the bias form we measure |
 
 **⇒ If you only read two**: [133] (over-balancing destroys the signal) and [131] (balance as feedback control). The first is closest to our claim; the second gives our result a more general frame.
+**⇒ If you care about method**: [143] — it does the step we did not (planting a known effect to bound probe sensitivity).
 
 > **Note**: the one-line summaries above are taken from titles and abstracts; **we did not reproduce their experiments**. Where a summary disagrees with the paper, the paper wins.
 

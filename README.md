@@ -567,8 +567,11 @@ https://arxiv.org/abs/2510.11370
 | [140] *PMR: MoE Routing with Shared Prototypes and Congestion Pricing*（arXiv:2611.19413） | 把输入匹配与专家分配拆开建模 | 属于「改结构」这一路，正好是本文 §0.4 建议的方向 |
 | [141] *Communicate the Change: Efficient Expert Parallelism via Activation Compression*（arXiv:2611.22215） | EP 同步集合通信是扩展瓶颈 | 工程动机 |
 | [142] *HobbyLM: A Sparse MoE Model Family on a Hobby Budget*（arXiv:2610.34582） | 小预算下单变量消融的 MoE 实践，用 sigmoid routing + aux-loss-free 均衡 | 实验条件与本文最接近（都是小规模），可直接对照 |
+| [143] *Scale, Timing, and Structure Outside the Experts: Auditing Expert Specialisation in a Financial MoE*（arXiv:2612.08821） | 审计「专家特化」的四种探针，发现每个信号都被针对性对照消掉、或小于预设的忽略阈值；并**植入已知大小的特化来测探针灵敏度** | **性质最接近**：同样在审计一个被广泛相信的度量。差别是**他们多做了灵敏度上界**——我们没有 |
+| [144] *Learning Token-Population Geometry for Sparse Mixture-of-Experts*（arXiv:2612.07026） | 「load balancing regulates expert traffic, not how assigned representations are organized」；用 selection-only bias 单独调节利用率 | 同向：负载均衡只管流量；而且用的正是我们测的那个 bias 形式 |
 
 **⇒ 如果只读两篇**：[133]（均衡过度毁掉信息）和 [131]（把均衡写成反馈控制）。前者和本文命题最近，后者给了本文结论一个更一般的框架。
+**⇒ 如果关心方法论**：[143] —— 它做了我们没做的一步（植入已知效应测探针灵敏度）。
 
 > **注**：上表的一句话摘要取自各论文标题与摘要，**未逐一复现它们的实验**。若某条摘要有偏差，以原文为准。
 
