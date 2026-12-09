@@ -1,8 +1,8 @@
 # moe-load-metrics
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24404734.svg)](https://doi.org/10.5281/zenodo.24404734)
+**English? → [README.en.md](README.en.md)** &nbsp;·&nbsp; 中文（本页）
 
-> English version: [README.en.md](README.en.md)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24404734.svg)](https://doi.org/10.5281/zenodo.24404734)
 
 > **引用**：概念 DOI `10.5281/zenodo.24404734`（始终指向最新版）；
 > 想引用「可复现的某一版」请到 [Zenodo 记录页](https://doi.org/10.5281/zenodo.24404734) 取该版的版本 DOI

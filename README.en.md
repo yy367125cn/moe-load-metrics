@@ -1,8 +1,8 @@
 # moe-load-metrics
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24404734.svg)](https://doi.org/10.5281/zenodo.24404734)
+**Chinese original → [README.md](README.md)** &nbsp;·&nbsp; English (this page)
 
-> Chinese version: [README.md](README.md)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24404734.svg)](https://doi.org/10.5281/zenodo.24404734)
 
 > **Cite**: concept DOI `10.5281/zenodo.24404734` (always resolves to the latest version);
 > for the DOI of a specific reproducibility snapshot, take the version DOI from the
