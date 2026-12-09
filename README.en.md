@@ -577,7 +577,7 @@ In the second half of 2026, at least a dozen independent papers argued from diff
 | [135] *Expert Coupling in MoE Pretraining* (arXiv:2610.09372) | At EP32 + top-2, collectives take 45% of a step; routing is already correlated early in pretraining | Early routing state has lasting consequences, matching our "locked at step 40" |
 | [136] *MoE Pretraining: Parallelism Layout Changes the Model, Not Quality* (arXiv:2611.15271) | Changing the parallelism layout changes the model but not quality | Detailed in §6.1 |
 | [137] *TopoEP: Topology-Aware Load Balancing* (arXiv:2609.35481) | Dynamic routing causes severe imbalance at scale; GPUs hosting hot experts become stragglers | Engineering motivation for caring about this metric |
-| [138] *GaP-MoE: Explicit Expert Specialization via Orthogonal Gradient Accumulation* (arXiv:2610.29355) | Router-based methods remain prone to routing collapse; proposes orthogonal gradient accumulation instead | Agrees that collapse is a real failure mode |
+| [138] *GaP-MoE: Explicit Expert Specialization via Orthogonal Gradient Accumulation* (arXiv:2610.29355) | Router-based methods remain prone to routing collapse; proposes **gradient accumulation with orthogonal projection** (projection is the mechanism, accumulation the scaffolding) | Agrees that collapse is a real failure mode |
 | [139] *Zepp: Accelerating Distributed MoE Serving under Relaxed Balance Constraints* (arXiv:2610.11158) | Treats balance as a constraint rather than an objective; the operations added for balance can themselves be costly | Same direction as "more balance is not always better" |
 | [140] *PMR: MoE Routing with Shared Prototypes and Congestion Pricing* (arXiv:2611.19413) | Models input matching and expert allocation separately | A structural approach — exactly what §0.4 suggests |
 | [141] *Communicate the Change: Efficient Expert Parallelism via Activation Compression* (arXiv:2611.22215) | EP collectives are the scaling bottleneck | Engineering motivation |
@@ -589,6 +589,65 @@ In the second half of 2026, at least a dozen independent papers argued from diff
 **⇒ If you care about method**: [143] — it does the step we did not (planting a known effect to bound probe sensitivity).
 
 > **Note**: the one-line summaries above are taken from titles and abstracts; **we did not reproduce their experiments**. Where a summary disagrees with the paper, the paper wins.
+
+---
+### 6.2c An external data point: no expert collapse at 4 experts, but strong combination concentration (received 2026-12-09)
+
+> These figures were provided by Donghyun Jeong (University of Seoul) after we wrote to him.
+> **They constrain our claim rather than support it.**
+
+**Their setup**: 6 layers / 4 experts per layer / top_k=2 / trained from scratch / single seed / ~42,000 steps.
+Layers 1, 3 and 5 were recorded, 10,240 tokens each. **A load-balancing auxiliary loss was enabled.**
+
+**Per-layer active experts and global cv**:
+
+| Model | Mean active experts | Aggregated load [E0,E1,E2,E3] | Global cv |
+|---|---|---|---|
+| SMoE (baseline) | **4.00 / 4** | [15127, 16000, 15212, 15101] | 0.0242 |
+| GaP-MoE, γ=−1 | **4.00 / 4** | [15333, 15866, 15022, 15219] | 0.0204 |
+| GaP-MoE, γ=0.7 | **4.00 / 4** | [15470, 16021, 15071, 14878] | 0.0285 |
+
+**But combination preference is strong** (share of the two most frequent top-2 combinations per layer):
+
+| Layer | Most frequent combinations | SMoE | γ=−1 | γ=0.7 |
+|---|---|---|---|---|
+| 1 | (0,1), (2,3) | **85.4%** | 85.8% | 83.1% |
+| 3 | (0,2), (1,3) | 47.2% | 48.0% | 46.4% |
+| 5 | (0,1), (2,3) | 48.5% | 47.9% | 46.8% |
+
+### What this means for our claim
+
+**1. Our collapse finding has a scope, and it has to be stated.**
+
+The 2.11 / 8 we report (25 layers using exactly two experts) is an **8-expert, top_k=2, no-aux**
+phenomenon. At 4 experts with an aux term, the same diagnostic returns **4.00 / 4** — no expert-level
+collapse at all.
+
+**⇒ The correct phrasing is**: coverage collapse appears in the "few experts + no auxiliary loss"
+regime; add an aux term and the same diagnostic sees a fully open layer.
+**⇒ This agrees with §0 rather than contradicting it**: aux is a token-dependent gradient, which is
+exactly the class of intervention that can keep coverage open.
+
+**2. But "no collapse" is not "no structure".**
+
+Layer 1 puts **85%** of its tokens into two of the six possible combinations, while global cv reads
+**0.024** — **the most extreme low-cv / high-concentration example we have, more extreme than our own**.
+
+**⇒ It moves "cv and structural concentration are two axes" from our 0.27-vs-0.46 comparison onto a
+cleaner case: at cv 0.024, 85% of routing in a layer has already converged to two combinations.**
+
+**3. Their metric is finer than ours.**
+
+We counted *how many distinct combinations* (`unique_combos`); they measured *what share the top few
+combinations take*. **The latter sees something the former cannot**: all 24 combinations can be in use
+(`unique_combos` = 24) while one combination still holds 85%.
+
+**⇒ A future revision should add the combination-share dimension.**
+
+**4. Convention difference (if you reuse these figures)**
+
+They compute cv with the **population** standard deviation; this document uses the **sample** one (n−1).
+At E=4 the difference is small, but comparisons across documents should use one convention.
 
 ---
 ### 6.3 Claims We Did **Not** Adopt
