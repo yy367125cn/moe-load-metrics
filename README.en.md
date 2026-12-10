@@ -652,6 +652,33 @@ They compute cv with the **population** standard deviation; this document uses t
 At E=4 the difference is small, but comparisons across documents should use one convention.
 
 ---
+
+### 6.2d A fully open case under the same configuration (received 2026-12-10)
+
+> Data provided by Wending Wang (Sichuan University, the PMR paper) by email, quoted with permission.
+
+**Same configuration family, two outcomes:**
+
+| Source | Layers | Experts/layer | Routing | Active experts | Share range |
+|---|---|---|---|---|---|
+| This document §0.3 | 28 | 8 | top-2 | **2.11 / 8** | — |
+| Their PMR-V2 | 16 | 8 | top-2 | **8.00 / 8** | 9.06% – 16.41% (even reference 12.50%) |
+| Their PMR-V3 | 16 | 4 | top-2 | **4.00 / 4** | 19.24% – 30.15% (even reference 25.00%) |
+
+**⇒ What this row rules out:**
+
+Our 2.11 / 8 is **not** the fate of "8 experts + top-2". The same setup can run fully open at 8/8.
+The correct statement is that collapse appeared under **our training conditions** (no auxiliary loss,
+single card, 260 steps), not that the configuration causes it.
+
+**⇒ This answers §0.4 directly: coverage is a training-conditions question, not a configuration one.**
+
+They also offered a mechanism upstream of our proof: the router loses the ability to discriminate
+between tokens, plausibly because in a low-dimensional space the angles of a regular simplex spanned
+by K prototypes approach 90° as K grows. **We proved "identical ordering ⇒ additive bias cannot help";
+we did not explain "why orderings become identical". This is a candidate explanation.**
+
+---
 ### 6.3 Claims We Did **Not** Adopt
 
 This document does **not** claim that "some universal intervention strength exists". See the caveats in Section 5.
