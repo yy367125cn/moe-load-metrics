@@ -131,6 +131,40 @@ The premise is "all tokens order identically". This is not a corner case we pick
 
 **If tokens already differ in ordering, additive bias can shift the share distribution** — which is precisely why it works as *maintenance* in stable training. **The boundary only appears after collapse.**
 
+### 0.2b A gap that has to be stated: "same result" is not "same preference" (added 2026-12-10 after external evidence)
+
+The premise above is that all tokens **order identically**. We have to be honest about one thing: **what we measured is not that premise.**
+
+What we measured is `unique_combos = 1` — all 4096 tokens **choose** the same pair. That is an observation at the **result** level.
+It is **not equivalent** to "every token's full ordering is identical": two tokens can pick the same pair while differing in how they rank
+the 3rd and 4th experts, and by a small margin — a case where an additive bias can flip a boundary.
+
+**⇒ Verifying the premise directly would require recording every token's score against every expert, not just the counts. We did not do that.**
+
+Wending Wang (Sichuan University) supplied a control that exposes this gap explicitly:
+
+```
+PMR-V3, layer 2, 2048 tokens:
+  price zeroed       all tokens choose the same pair      (at the result level: identical to our collapsed state)
+  price restored     the four experts receive 884 / 1174 / 960 / 1078   (coverage 2 -> 4)
+```
+
+**⇒ Two states that are identical at the result level can respond completely differently to an additive term.**
+**⇒ "Collapse" is not binary: it is a range from "preference differences survive but cannot cross the top-k boundary" to "preference differences are gone".**
+
+**So the empirical statement in this document should be read as:**
+
+```
+Cannot claim: tokens in our model order identically (never measured)
+Can claim:   on our model, scaling the bias 10x still did not raise coverage
+             => the differences were small enough that 10x bias could not flip a top-k boundary
+```
+
+Those two statements have very different strength. The first is the premise of the proof; the second is an empirical bound.
+**The proof establishes what follows from the premise; the measurements give the bound. Reading them as one claim overstates the result.**
+
+---
+
 **Why the measurement reads 2.11 rather than exactly 2.00** (the proof above says "always 2" while the measured number is 2.11 — here is why):
 
 - **25 of 28 layers are exactly 2** (fully collapsed, a single combination in that layer);
