@@ -595,6 +595,8 @@ In the second half of 2026, at least a dozen independent papers argued from diff
 
 > These figures were provided by Donghyun Jeong (University of Seoul) after we wrote to him.
 > **They constrain our claim rather than support it.**
+>
+> Quoted with the author's permission (`please feel free to cite the results I shared`). The CVs below were recomputed by the author with the **sample** standard deviation to match our convention. The data are unpublished.
 
 **Their setup**: 6 layers / 4 experts per layer / top_k=2 / trained from scratch / single seed / ~42,000 steps.
 Layers 1, 3 and 5 were recorded, 10,240 tokens each. **A load-balancing auxiliary loss was enabled.**
@@ -603,9 +605,9 @@ Layers 1, 3 and 5 were recorded, 10,240 tokens each. **A load-balancing auxiliar
 
 | Model | Mean active experts | Aggregated load [E0,E1,E2,E3] | Global cv |
 |---|---|---|---|
-| SMoE (baseline) | **4.00 / 4** | [15127, 16000, 15212, 15101] | 0.0242 |
-| GaP-MoE, γ=−1 | **4.00 / 4** | [15333, 15866, 15022, 15219] | 0.0204 |
-| GaP-MoE, γ=0.7 | **4.00 / 4** | [15470, 16021, 15071, 14878] | 0.0285 |
+| SMoE (baseline) | **4.00 / 4** | [15127, 16000, 15212, 15101] | 0.0280 |
+| GaP-MoE, γ=−1 | **4.00 / 4** | [15333, 15866, 15022, 15219] | 0.0235 |
+| GaP-MoE, γ=0.7 | **4.00 / 4** | [15470, 16021, 15071, 14878] | 0.0329 |
 
 **But combination preference is strong** (share of the two most frequent top-2 combinations per layer):
 
@@ -634,7 +636,7 @@ Layer 1 puts **85%** of its tokens into two of the six possible combinations, wh
 **0.024** — **the most extreme low-cv / high-concentration example we have, more extreme than our own**.
 
 **⇒ It moves "cv and structural concentration are two axes" from our 0.27-vs-0.46 comparison onto a
-cleaner case: at cv 0.024, 85% of routing in a layer has already converged to two combinations.**
+cleaner case: at cv 0.028, 85% of routing in a layer has already converged to two combinations.**
 
 **3. Their metric is finer than ours.**
 
