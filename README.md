@@ -581,7 +581,8 @@ https://arxiv.org/abs/2510.11370
 > 这一节的数据来自 Donghyun Jeong（首尔市立大学），是我们发了外联信之后对方主动提供的。
 > **它不是对我们结论的佐证，而是对它的限定。**
 >
-> 数据经作者邮件授权引用（`please feel free to cite the results I shared`）；下表 cv 已按作者的**样本标准差**重算，与本文口径一致。数据尚未发表。
+> 数据经作者邮件授权引用（`please feel free to cite the results I shared`）；下表 cv 已按作者的**样本标准差**重算，与本文口径一致。
+> 作者说明这批统计取自「earlier model version」的既有记录，**本文未核实它是否已包含在其论文表内**，引用时请以原作者表述为准。
 
 **对方的配置**：6 层 / 每层 4 专家 / top_k=2 / 从头训练 / 单 seed / 约 42,000 步；
 记录到第 1、3、5 层，每层 10,240 个 token。**启用了负载均衡辅助损失。**

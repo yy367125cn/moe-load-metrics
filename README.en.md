@@ -596,7 +596,8 @@ In the second half of 2026, at least a dozen independent papers argued from diff
 > These figures were provided by Donghyun Jeong (University of Seoul) after we wrote to him.
 > **They constrain our claim rather than support it.**
 >
-> Quoted with the author's permission (`please feel free to cite the results I shared`). The CVs below were recomputed by the author with the **sample** standard deviation to match our convention. The data are unpublished.
+> Quoted with the author's permission (`please feel free to cite the results I shared`). The CVs below were recomputed by the author with the **sample** standard deviation to match our convention.
+> The author describes these as existing records from an "earlier model version"; **we have not verified whether they already appear in his paper**, so treat the original wording as authoritative.
 
 **Their setup**: 6 layers / 4 experts per layer / top_k=2 / trained from scratch / single seed / ~42,000 steps.
 Layers 1, 3 and 5 were recorded, 10,240 tokens each. **A load-balancing auxiliary loss was enabled.**
