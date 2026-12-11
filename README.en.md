@@ -197,6 +197,13 @@ agreeF  = fraction of random token pairs with an identical full ordering
 
 **Result 2: a shared additive bias performs collective migration, not dispersion.**
 
+> ⚠️ **This one measures a static injection: a fixed checkpoint, the bias added once, then a single
+> forward pass to read coverage. PMR's congestion price is updated every training step (closed-loop
+> feedback) and is not the same object.** The static experiment answers "what a shared bias can do
+> inside a single forward pass"; it does not answer "whether closed-loop control can reopen coverage".
+> The latter has evidence in the 1.2B runs here (SBER is dynamic and reads 2.11 → 2.14, no effect),
+> but no dynamic control was run on the minimal model — that gap is recorded as a pending experiment.
+
 Sweeping a per-expert additive bias over the collapsed state, recording agree1 alongside:
 
 | bias | active | agree1 | median margin |
