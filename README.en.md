@@ -236,10 +236,23 @@ is directly supported by this experiment.
 **The loop has a window too**: at γ=0.2 the accumulated bias passes 18 and coverage falls back to 6.83;
 γ=0.5 is worse. **⇒ Excessive feedback gain destabilises just as an excessive one-shot dose does.**
 
-**What this implies for our own runs**: the 1.2B experiments here used γ = 0.2 and 2.0. On the minimal
-model 0.2 is already past the peak and 0.05 is optimal — the dose may have been too large from the start.
-But on the 1.2B run 0.2 read as *no effect* rather than *worse*, so a scale factor is also at play; that
-part was not investigated.
+**⚠️ The scope of this result has to be stated (this is the most important caveat in this section):**
+
+```
+Every closed-loop experiment in 0.2c ran on the **minimal model** (D=256 / 6 layers / 8 experts / top-2).
+On the 1.2B model only γ = 0.2 and 2.0 were ever run, and neither had an effect.
+γ = 0.05 has **never been tried at 1.2B**.
+
+=> "Closed-loop control can reopen coverage" currently holds **only on the minimal model**
+   and is unverified at 1.2B. This is the clearest gap in this release.
+=> It must not be phrased as "the dose was too large, only the scale factor remains to be checked" --
+   that states an unverified cause as if it were known.
+```
+
+**Why it cannot simply be extrapolated**: the effective gain of a closed loop depends on the logits scale
+(see the conversion in 0.2b), and the 1.2B scale differs a lot from the minimal model. "0.05 is optimal on
+the minimal model" therefore does not imply "0.05 works at 1.2B". **Running that arm is the single most
+worthwhile use of machine time for the next step.**
 **Result 3: token-dependent vs token-independent differs by more than 15×.**
 
 Using this repository's real 1.2B cards (cumulative convention):
