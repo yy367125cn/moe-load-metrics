@@ -165,6 +165,85 @@ Those two statements have very different strength. The first is the premise of t
 
 ---
 
+> **A convention note (added 2026-12-11)**: 2.11 uses `active = (counts > 0).sum()`, so a single
+> token counts as "active". Recomputed with a **≥1% dispatch-share** threshold, the per-layer active
+> count is **2.04 in all 13 windows**; the smallest non-zero share per layer drops to **0.0006%**
+> (about **8 tokens** out of ~1.31M dispatches per window).
+> **⇒ The whole 0.07 gap between 2.11 and 2.04 is a handful of tokens.**
+> **⇒ Wherever this document says "2.11" in a comparison with external data, 2.04 belongs beside it.**
+
+### 0.2c Measuring "discrimination" directly (2026-12-11, self-built minimal MoE on NPU)
+
+The previous section said that verifying the premise needs per-token per-expert scores. This section supplies that measurement.
+
+**Method**: a self-built minimal MoE (D=256 / 6 layers / 8 experts / top-2 / synthetic corpus), driven into collapse by
+degenerate data (random inputs, fixed target), with router logits recorded per layer. Three quantities:
+
+```
+margin  = logit gap between rank 2 and rank 3 (the flip boundary at top_k=2)
+agree1  = fraction of random token pairs sharing the same argmax
+agreeF  = fraction of random token pairs with an identical full ordering
+```
+
+**Result 1: under collapse the margin barely moves; what moves is argmax agreement.**
+
+| State | active | cv | agree1 | median margin |
+|---|---|---|---|---|
+| 8 clusters (spread) | 8.00 | 0.040 | 0.126 | 0.195 |
+| degenerate (collapsed) | 3.67 | 0.310 | **0.731** | 0.109–0.181 |
+
+**⇒ Collapse is not "tokens lost the ability to discriminate"; it is "the boundary is still there, but everyone lands on the same side".**
+**⇒ agree1 jumps from 0.126 to 0.731 while the median margin hardly changes.**
+
+**Result 2: a shared additive bias performs collective migration, not dispersion.**
+
+Sweeping a per-expert additive bias over the collapsed state, recording agree1 alongside:
+
+| bias | active | agree1 | median margin |
+|---|---|---|---|
+| 0.0 | 3.67 | 0.715 | 0.109 |
+| 0.2 | 4.17 | 0.706 | 0.180 |
+| **0.3** | **4.33** | 0.710 | 0.268 |
+| 0.5 | 4.17 | 0.740 | 0.280 |
+| 1.0 | 3.67 | 0.688 | 0.323 |
+| 2.0 | **3.17** | 0.679 | 0.176 |
+
+**⇒ agree1 stays in 0.68–0.74 throughout — the bias never makes tokens more spread out.**
+**⇒ Coverage rises then falls: a small dose migrates some tokens to cold experts; a large dose migrates all of them to the same cold experts, which is a new collapse.**
+**⇒ Peak is about +18% (3.67→4.33); in all four seeds, bias=2.0 falls back to or below the baseline.**
+
+**Result 3: token-dependent vs token-independent differs by more than 15×.**
+
+Using this repository's real 1.2B cards (cumulative convention):
+
+| Intervention | active |
+|---|---|
+| no aux (`aux_NOAUX260`) | 2.14 |
+| additive bias 2.0 (`G2B`) | 2.18 |
+| aux (`aux_A0`–`A3`, token-dependent) | **8.00** |
+| aux from step 0 (`AUXFROM0`) | 7.96 |
+
+**⇒ aux lifts coverage from 2.14 to 8.00 (+274%); a shared bias manages +18% at most.**
+**⇒ Whether tokens can be spread apart depends on whether the intervention is per-token, not on dose.**
+
+**Result 4: equal coverage with a 2.1× cv difference (and the reverse).**
+
+```
+active all 8.00: aux_A1 cv 0.170 / aux_A2 cv 0.283 / aux_A0 cv 0.362   => cv differs 2.1x
+cv nearly equal:  NOAUX260 0.272 (active 2.14) / aux_A2 0.283 (active 8.00) => coverage differs 3.7x
+```
+
+**⇒ Evidence in both directions: cv and coverage are independent dimensions and cannot substitute for each other.**
+
+**What this means for our own result**: v0.3.0 used "a 10× bias did nothing" to support "additive bias cannot help".
+On this evidence the 10× dose had already **passed the useful window** and landed in the region where coverage falls back —
+that was a design flaw, not evidence. The real evidence is Result 3: under matched conditions aux reaches 8.00 while a
+shared bias tops out at 4.33.
+
+**Data and scripts**: `token区分能力与偏置窗口-20261211.md` (project folder, not shipped with the package).
+
+---
+
 **Why the measurement reads 2.11 rather than exactly 2.00** (the proof above says "always 2" while the measured number is 2.11 — here is why):
 
 - **25 of 28 layers are exactly 2** (fully collapsed, a single combination in that layer);
@@ -172,6 +251,9 @@ Those two statements have very different strength. The first is the premise of t
 - averaged over the package, **expert dispatches** outside the layer's top-2 account for only **0.88%** (about 1.76% in token terms, since each token contributes 2 dispatches); but that 0.88% is highly uneven — **layer 5 alone contributes 24.6%**, about **49.2%** in token terms, i.e. nearly half of that layer's tokens switch to a second combination, while the rest are near zero.
 
 **⇒ In other words, collapse is not "100% single combination"; it is "almost all layers locked, a couple with a little slack". Layer 5 sends nearly half its tokens (49.2%) to a second combination and still ends up with only one extra expert (3 instead of 2).**
+**⇒ The magnitude of that "slack" has to be stated: outside layer 5, the tail is single-digit to tens of tokens
+(smallest share 0.0006%). That is **not the same scale** as the external case (Wending Wang's zero-price
+state, where the least frequent expert held 0.17% and 7–132 dispatches) — our tail is roughly **300× finer**. **
 **⇒ 2.11 = 2 + 3/28: it reflects "three layers each picked up one expert", not "the average layer uses 2.11 experts".**
 **⇒ The proof states the bounding form (exactly 2); the measured 2.11 is the boundary case, not a counter-example.**
 
@@ -668,7 +750,7 @@ exactly the class of intervention that can keep coverage open.
 **2. But "no collapse" is not "no structure".**
 
 Layer 1 puts **85%** of its tokens into two of the six possible combinations, while global cv reads
-**0.024** — **the most extreme low-cv / high-concentration example we have, more extreme than our own**.
+**0.028** — **the most extreme low-cv / high-concentration example we have, more extreme than our own**.
 
 **⇒ It moves "cv and structural concentration are two axes" from our 0.27-vs-0.46 comparison onto a
 cleaner case: at cv 0.028, 85% of routing in a layer has already converged to two combinations.**
@@ -683,8 +765,10 @@ combinations take*. **The latter sees something the former cannot**: all 24 comb
 
 **4. Convention difference (if you reuse these figures)**
 
-They compute cv with the **population** standard deviation; this document uses the **sample** one (n−1).
-At E=4 the difference is small, but comparisons across documents should use one convention.
+The author's original figures used the **population** standard deviation (0.0242 / 0.0204 / 0.0285);
+this document uses the **sample** one (n−1). The table above has been recomputed on the latter
+(0.0280 / 0.0235 / 0.0329) and supplied by the author. The two conventions differ by 15–16% here,
+which is not negligible at E=4 — comparisons across documents must use one or the other.
 
 ---
 
