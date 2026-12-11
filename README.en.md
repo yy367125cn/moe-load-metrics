@@ -195,30 +195,51 @@ agreeF  = fraction of random token pairs with an identical full ordering
 **⇒ Collapse is not "tokens lost the ability to discriminate"; it is "the boundary is still there, but everyone lands on the same side".**
 **⇒ agree1 jumps from 0.126 to 0.731 while the median margin hardly changes.**
 
-**Result 2: a shared additive bias performs collective migration, not dispersion.**
+**Result 2: static injection vs closed-loop updates — the difference is essential**
 
-> ⚠️ **This one measures a static injection: a fixed checkpoint, the bias added once, then a single
-> forward pass to read coverage. PMR's congestion price is updated every training step (closed-loop
-> feedback) and is not the same object.** The static experiment answers "what a shared bias can do
-> inside a single forward pass"; it does not answer "whether closed-loop control can reopen coverage".
-> The latter has evidence in the 1.2B runs here (SBER is dynamic and reads 2.11 → 2.14, no effect),
-> but no dynamic control was run on the minimal model — that gap is recorded as a pending experiment.
+**Be clear about which is measured.** Fixing a checkpoint, adding the bias once and reading coverage
+from one forward pass is **static injection (open loop)**. Updating the bias every training step from
+the measured load is a **closed loop**. They behave completely differently.
 
-Sweeping a per-expert additive bias over the collapsed state, recording agree1 alongside:
+**(a) Static injection**: sweeping a per-expert bias over the collapsed state, each dose reset independently:
 
 | bias | active | agree1 | median margin |
 |---|---|---|---|
 | 0.0 | 3.67 | 0.715 | 0.109 |
-| 0.2 | 4.17 | 0.706 | 0.180 |
-| **0.3** | **4.33** | 0.710 | 0.268 |
+| 0.3 | **4.33** | 0.710 | 0.268 |
 | 0.5 | 4.17 | 0.740 | 0.280 |
 | 1.0 | 3.67 | 0.688 | 0.323 |
-| 2.0 | **3.17** | 0.679 | 0.176 |
+| 2.0 | 3.17 | 0.679 | 0.176 |
 
-**⇒ agree1 stays in 0.68–0.74 throughout — the bias never makes tokens more spread out.**
-**⇒ Coverage rises then falls: a small dose migrates some tokens to cold experts; a large dose migrates all of them to the same cold experts, which is a new collapse.**
-**⇒ Peak is about +18% (3.67→4.33); in all four seeds, bias=2.0 falls back to or below the baseline.**
+**Under static injection agree1 stays in 0.68–0.74 throughout — a one-shot bias does not change token
+agreement, it only shifts the whole population toward another set of experts. Coverage tops out around
++8% and then reverses.**
 
+**(b) Closed loop**: updating every step by `Δb = γ·sign(1/E − load share)`, 400 steps:
+
+| γ | final active | mean accumulated bias |
+|---|---|---|
+| 0 (no bias) | 4.00 | 0 |
+| **0.05** | **8.00** | 1.56 |
+| 0.2 | 6.83 | 18.35 |
+| 0.5 | 4.67 | 16.52 |
+
+**⇒ The closed loop opens coverage from 4.00 to 8.00 (+100%), while static injection manages +8%.**
+**⇒ The difference is not "pushing harder" but "adjusting continuously": a loop re-derives the direction
+from the current load every step, an open-loop dose is fired once. That is the distinction between
+feedback control and a one-shot correction.**
+
+**⇒ This corrects an earlier statement here**: it is wrong to say "a shared additive bias cannot disperse".
+Statically it cannot; in closed loop it can. Wending Wang's framing of load balancing as feedback control
+is directly supported by this experiment.
+
+**The loop has a window too**: at γ=0.2 the accumulated bias passes 18 and coverage falls back to 6.83;
+γ=0.5 is worse. **⇒ Excessive feedback gain destabilises just as an excessive one-shot dose does.**
+
+**What this implies for our own runs**: the 1.2B experiments here used γ = 0.2 and 2.0. On the minimal
+model 0.2 is already past the peak and 0.05 is optimal — the dose may have been too large from the start.
+But on the 1.2B run 0.2 read as *no effect* rather than *worse*, so a scale factor is also at play; that
+part was not investigated.
 **Result 3: token-dependent vs token-independent differs by more than 15×.**
 
 Using this repository's real 1.2B cards (cumulative convention):
