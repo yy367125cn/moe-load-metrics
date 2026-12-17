@@ -172,7 +172,7 @@ Those two statements have very different strength. The first is the premise of t
 > **⇒ The whole 0.07 gap between 2.11 and 2.04 is a handful of tokens.**
 > **⇒ Wherever this document says "2.11" in a comparison with external data, 2.04 belongs beside it.**
 
-### 0.2c Measuring "discrimination" directly (2026-12-11, self-built minimal MoE on NPU)
+### 0.2c Measuring "discrimination" directly (minimal MoE + 1.2B verification)
 
 The previous section said that verifying the premise needs per-token per-expert scores. This section supplies that measurement.
 
@@ -236,23 +236,28 @@ is directly supported by this experiment.
 **The loop has a window too**: at γ=0.2 the accumulated bias passes 18 and coverage falls back to 6.83;
 γ=0.5 is worse. **⇒ Excessive feedback gain destabilises just as an excessive one-shot dose does.**
 
-**⚠️ The scope of this result has to be stated (this is the most important caveat in this section):**
+**Result 5: this was also verified at 1.2B (same code / data / seed)**
 
-```
-Every closed-loop experiment in 0.2c ran on the **minimal model** (D=256 / 6 layers / 8 experts / top-2).
-On the 1.2B model only γ = 0.2 and 2.0 were ever run, and neither had an effect.
-γ = 0.05 has **never been tried at 1.2B**.
+Four arms (single Ascend 910B4, 20-minute windows; step counts differ because per-step overhead differs):
 
-=> "Closed-loop control can reopen coverage" currently holds **only on the minimal model**
-   and is unverified at 1.2B. This is the clearest gap in this release.
-=> It must not be phrased as "the dose was too large, only the scale factor remains to be checked" --
-   that states an unverified cause as if it were known.
-```
+| arm | mode | steps | global cv | per-layer active |
+|---|---|---|---|---|
+| no intervention (γ-step=0) | baseline | 154 | 0.2202 | 2.07 / 8 |
+| sber (γ=0.2, session boundary) | sber | 162 | 0.2503 | 2.04 / 8 |
+| closed loop (γ-step=0.05, every step) | baseline | 116 | 0.1545 | 2.75 / 8 |
+
+**⇒ baseline 2.07 → closed loop 2.75 (+33%). The direction matches the minimal model, but the magnitude
+is only 1/3 of it (+100%).**
+**⇒ sber's 2.04 matches NOAUX260's 2.04 (≥1% convention) exactly — changing data, scale, or step count
+does not move coverage under sber.**
+**⇒ The gain is uneven: per-layer [8,5,5,3,2,...] — layer 0 opens to 8, most others stay at 2–3.**
+
+Limits: single seed; unequal step counts (116–162); per-layer values are from the last step's 28 layers.
 
 **Why it cannot simply be extrapolated**: the effective gain of a closed loop depends on the logits scale
 (see the conversion in 0.2b), and the 1.2B scale differs a lot from the minimal model. "0.05 is optimal on
-the minimal model" therefore does not imply "0.05 works at 1.2B". **Running that arm is the single most
-worthwhile use of machine time for the next step.**
+the minimal model" does not automatically apply at 1.2B. We ran γ=0.05 at 1.2B: the direction holds,
+the magnitude is much smaller.
 **Result 3: token-dependent vs token-independent differs by more than 15×.**
 
 Using this repository's real 1.2B cards (cumulative convention):
