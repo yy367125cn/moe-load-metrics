@@ -236,7 +236,7 @@ is directly supported by this experiment.
 **The loop has a window too**: at γ=0.2 the accumulated bias passes 18 and coverage falls back to 6.83;
 γ=0.5 is worse. **⇒ Excessive feedback gain destabilises just as an excessive one-shot dose does.**
 
-**Result 5: this was also verified at 1.2B (same code / data / seed)**
+**Supplement: this was also verified at 1.2B (same code / data / seed)**
 
 Four arms (single Ascend 910B4, 20-minute windows; step counts differ because per-step overhead differs):
 
